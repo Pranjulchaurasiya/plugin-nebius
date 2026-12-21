@@ -1,0 +1,8 @@
+group: io.kestra.plugin.nebius.gpu
+name: "gpu"
+title: "GPU"
+description: "Tasks to list Nebius AI Cloud compute platforms and their GPU presets."
+body: ""
+videos: []
+createdBy: "Kestra Core Team"
+managedBy: "Kestra Core Team"

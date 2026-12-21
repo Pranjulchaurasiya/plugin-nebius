@@ -1,0 +1,8 @@
+group: io.kestra.plugin.nebius.volumes
+name: "volumes"
+title: "Volumes"
+description: "Tasks to create, list, and delete Nebius AI Cloud disks and shared filesystems."
+body: ""
+videos: []
+createdBy: "Kestra Core Team"
+managedBy: "Kestra Core Team"

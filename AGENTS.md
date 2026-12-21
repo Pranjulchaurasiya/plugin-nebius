@@ -1,47 +1,57 @@
-# Kestra Template Plugin
+# Kestra Nebius Plugin
 
 ## What
 
-- Provides plugin components under `io.kestra.plugin.templates`.
-- Includes classes such as `Example`, `Trigger`.
+- Provides Kestra tasks and a trigger under `io.kestra.plugin.nebius` for **Nebius AI Cloud**.
+- Sub-packages:
+  - `instances`: `Create`, `Get`, `List`, `Start`, `Stop`, `Delete`, `Trigger`
+  - `volumes`: `Create`, `List`, `Delete` (block disks and shared filesystems)
+  - `gpu`: `List` (platforms and presets)
 
 ## Why
 
-- What user problem does this solve? Teams need a concrete starting point for building and validating new Kestra plugins without recreating the same project scaffolding from scratch.
-- Why would a team adopt this plugin in a workflow? It gives plugin authors a ready-made reference repo they can adapt alongside their own build, test, and publishing workflow.
-- What operational/business outcome does it enable? It shortens plugin delivery time, reduces setup mistakes, and makes internal or partner plugin development more repeatable.
+- Lets workflows create GPU instances for a job, wait for them, and delete them afterwards, manage disks and shared filesystems, and react to instance state changes.
 
 ## How
 
 ### Architecture
 
-Single-module plugin. Source packages under `io.kestra.plugin`:
+Single-module plugin. Nebius has a gRPC-only public API, so Java stubs are generated at build time from the vendored `.proto` files in `src/main/proto` (see its `README.md` for sources and commits) with the `com.google.protobuf` Gradle plugin.
 
-- `templates`
+### Key classes
 
-Infrastructure dependencies (Docker Compose services):
+- `io.kestra.plugin.nebius.AbstractNebiusTask`: connection properties (`serviceAccountId`, `publicKeyId`, `privateKey`, `apiDomain`) and the client factory.
+- `io.kestra.plugin.nebius.NebiusClient`: gRPC channels, endpoint resolution, error mapping, pagination and operation polling.
+- `io.kestra.plugin.nebius.auth.ServiceAccountJwt` and `TokenProvider`: sign the service account JWT and exchange it for an IAM token.
+- `io.kestra.plugin.nebius.instances.Trigger`: polling trigger with its state in the namespace KV store.
 
-- `app`
-
-### Key Plugin Classes
-
-- `io.kestra.plugin.templates.Example`
-
-### Project Structure
+### Project structure
 
 ```
-plugin-template/
-├── src/main/java/io/kestra/plugin/templates/
-├── src/test/java/io/kestra/plugin/templates/
+plugin-nebius/
+├── src/main/java/io/kestra/plugin/nebius/
+├── src/main/proto/            # vendored Nebius and protovalidate protos
+├── src/main/resources/{doc,icons,metadata}/
+├── src/test/java/io/kestra/plugin/nebius/
 ├── build.gradle
 └── README.md
 ```
 
+## Build & test
+
+Tests run offline against `FakeNebiusServer`, a local gRPC server implementing the token, compute and operation services.
+
+```bash
+./gradlew lintPluginDocs test --console=plain
+```
+
 ## Local rules
 
-- Base the wording on the implemented packages and classes, not on template README text.
+- Keep `privateKey` annotated with `@ToString.Exclude`, `@EqualsAndHashCode.Exclude` and `@PluginProperty(secret = true)`.
+- Only `*.nebius.cloud` API domains are allowed unless an operator sets `allowCustomApiDomain` in the plugin configuration.
+- Declare dynamic properties as `Property<T>`, render them with `runContext.render(...)`, and keep `lintPluginDocs` passing.
 
 ## References
 
 - https://kestra.io/docs/plugin-developer-guide
-- https://kestra.io/docs/plugin-developer-guide/contribution-guidelines
+- https://github.com/nebius/api

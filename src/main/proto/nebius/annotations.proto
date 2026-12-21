@@ -1,0 +1,308 @@
+syntax = "proto3";
+
+package nebius;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/nebius/gosdk/proto/nebius";
+option java_multiple_files = true;
+option java_outer_classname = "AnnotationsProto";
+option java_package = "ai.nebius.pub";
+
+extend google.protobuf.FileOptions {
+  // Contains additional information about the planned deprecation of a file.
+  // Used along with `option deprecated = true`.
+  DeprecationDetails file_deprecation_details = 1194;
+}
+
+extend google.protobuf.ServiceOptions {
+  // Specifies the domain prefix for the service endpoint.
+  // For example, `option (api_service_name) = "compute";` makes the service
+  // accessible at `compute.api.nebius.cloud:443`.
+  string api_service_name = 1191;
+
+  // Contains additional information about the planned deprecation of a service.
+  // Used along with `option deprecated = true`.
+  DeprecationDetails service_deprecation_details = 1194;
+
+  ServicePySDKSettings service_py_sdk = 1195;
+}
+
+extend google.protobuf.MethodOptions {
+  // Contains additional information about the planned deprecation of a method.
+  // Used along with `option deprecated = true`.
+  DeprecationDetails method_deprecation_details = 1194;
+
+  MethodPySDKSettings method_py_sdk = 1195;
+
+  // method_behavior describes how the method behaves, if its behavior differs
+  // from the default one.
+  //
+  // For example, it can be used to specify that the method is an update method,
+  // so the reset mask will be sent by default, or that the method is a delete
+  // method, so the CLI will not get the resource after the operation is done.
+  //
+  // Set the value to `METHOD_BEHAVIOR_UNSPECIFIED` to clear any special
+  // behavior that might be inferred from the method name or other annotations.
+  //
+  // Read `MethodBehavior` enum for more details and examples.
+  repeated MethodBehavior method_behavior = 1197;
+
+  // Overrides for some settings for fields of this method's input.
+  repeated SubfieldSettings request_fields = 1198;
+}
+
+extend google.protobuf.MessageOptions {
+  repeated ResourceBehavior resource_behavior = 1191;
+
+  // Contains additional information about the planned deprecation of a message.
+  // Used along with `option deprecated = true`.
+  DeprecationDetails message_deprecation_details = 1194;
+
+  MessagePySDKSettings message_py_sdk = 1195;
+}
+
+extend google.protobuf.FieldOptions {
+  // Field behavior describes how the field behaves on input or output.
+  repeated FieldBehavior field_behavior = 1191;
+
+  // Sensitive field is masked/removed from the message while logging, storing in DB and
+  // on all others persistent layers (except specialized storage like PDS).
+  bool sensitive = 1192;
+
+  // Credentials field is masked access tokens/jwt/session from the message while logging, storing in DB and
+  // on all others persistent layers
+  bool credentials = 1193;
+
+  // Contains additional information about the planned deprecation of a field.
+  // Used along with `[deprecated = true]`.
+  DeprecationDetails field_deprecation_details = 1194;
+
+  FieldPySDKSettings field_py_sdk = 1195;
+
+  // Field NID settings for fields annotated with this option.
+  // When present on string fields (including lists and maps), values are treated as NIDs and
+  // warnings are emitted when they are not valid. These warnings are separate from server-side validation.
+  //
+  // For metadata fields, this describes which parent resource types are allowed in
+  // `metadata.parent_id`. For string fields, this describes which resource types are allowed
+  // in the NID itself.
+  // See `NIDFieldSettings` for more details.
+  NIDFieldSettings nid = 1196;
+
+  // Overrides for some settings for subfields of this field.
+  repeated SubfieldSettings subfield_settings = 1197;
+}
+
+extend google.protobuf.OneofOptions {
+  // Field behavior describes how oneof behaves on input or output.
+  repeated FieldBehavior oneof_behavior = 1191;
+
+  OneofPySDKSettings oneof_py_sdk = 1192;
+}
+
+extend google.protobuf.EnumOptions {
+  EnumPySDKSettings enum_py_sdk = 1191;
+
+  // Contains additional information about the planned deprecation of an enum.
+  // Used along with `option deprecated = true`.
+  DeprecationDetails enum_deprecation_details = 1194;
+}
+
+extend google.protobuf.EnumValueOptions {
+  // Contains additional information about the planned deprecation of enum value.
+  // Used along with `[deprecated = true]`.
+  DeprecationDetails enum_value_deprecation_details = 1194;
+
+  EnumValuePySDKSettings enum_value_py_sdk = 1195;
+}
+
+message ServicePySDKSettings {
+  string name = 3;
+}
+
+message MethodPySDKSettings {
+  string name = 3;
+}
+
+message FieldPySDKSettings {
+  string name = 1;
+}
+
+message MessagePySDKSettings {
+  string name = 1;
+}
+
+message OneofPySDKSettings {
+  string name = 1;
+}
+
+message EnumPySDKSettings {
+  string name = 1;
+}
+
+message EnumValuePySDKSettings {
+  string name = 1;
+}
+
+enum ResourceBehavior {
+  // The behavior of the resource is unspecified.
+  // Avoid using this default value.
+  RESOURCE_BEHAVIOR_UNSPECIFIED = 0;
+
+  // Indicates that the resource can be moved to another parent, typically an
+  // IAM container, though not necessarily limited to this.
+  // This behavior suggests that the `metadata.parent_id` attribute could be modified.
+  MOVABLE = 1;
+
+  // Indicates that the resource name can be unspecified or does not follow
+  // uniqueness requirement within parent_id and resource type.
+  UNNAMED = 2;
+
+  // Indicates that the resource is named, and the name cannot be changed after
+  // it is created. It is strongly recommended to do srvices with renaming
+  // capability, as the guidelines suggest.
+  IMMUTABLE_NAME = 3;
+}
+
+enum FieldBehavior {
+  FIELD_BEHAVIOR_UNSPECIFIED = 0;
+
+  // This indicates that the field can't be changed during a resource update.
+  // Changing the field value will cause an `INVALID_ARGUMENT` error.
+  // For message fields, this applies to the field itself. Nested immutable
+  // fields do not make a mutable parent message immutable, and such a parent
+  // message may still be cleared.
+  // Resource recreate requires a change of the field value.
+  IMMUTABLE = 2;
+
+  // Indicates field is a resource ID, so it MUST be present on a resource
+  // update, but MUST NOT be set on create.
+  // Otherwise, RPC will fail with the `INVALID_ARGUMENT` error
+  IDENTIFIER = 3;
+
+  // Indicates field is not present in output.
+  INPUT_ONLY = 4;
+
+  // Indicates field can't be set on create or changed on update.
+  // Otherwise, RPC will fail with the `INVALID_ARGUMENT` error
+  OUTPUT_ONLY = 5;
+
+  // Indicates that an empty message and a null have different semantics.
+  // Usually, that field is a feature spec message: its empty message enables
+  // that feature, and null disables it. Such a message is different from `bool`
+  // because it already has some feature parameters, or they can be added later
+  // in a backward-compatible way.
+  // IMPORTANT: if the message itself is recursive, this behavior is forced.
+  MEANINGFUL_EMPTY_VALUE = 6;
+
+  // Indicates that an empty (default) value will be filled by the server.
+  // Usually, that field is a feature spec value, which by default is computed.
+  // Values marked with this annotation won't raise error if they are not set
+  // and the returned value is not equal to protobuf default.
+  //
+  // IMPORTANT:
+  // Updating this value from explicit to default may not lead to Update call in
+  // some tools (eg Terraform).
+  // Compound values (messages, lists and maps) may result in unpredictable
+  // updates (see examples in guidelines).
+  NON_EMPTY_DEFAULT = 7;
+
+  // The same as `OUTPUT_ONLY`
+  PUBLIC_OUTPUT_ONLY = 8;
+}
+
+message DeprecationDetails {
+  // The date when this method, service, message or field will stop working (format: YYYY-MM-DD)
+  string effective_at = 1;
+
+  // A description to help users understand the reason for deprecation and suggest alternatives.
+  // By default, this message will be shown in the CLI, Terraform, and SDKs as is.
+  string description = 2;
+
+  // Override base description for CLI, specify possible alternative method
+  // Example: "Please use the 'iam v2 access-key' command instead. All existing keys remain accessible through the new command."
+  string description_cli = 3;
+}
+
+message NIDFieldSettings {
+  // Fields annotated with this option are treated as NIDs.
+  // `resource` lists allowed NID resource types (prefixes). Leave empty or set to `*` to accept any type.
+  // Validation only produces warnings.
+  repeated string resource = 1;
+
+  // For metadata fields, `parent_resource` lists allowed parent resource types for `metadata.parent_id`.
+  // Leave empty or set to `*` to allow any type. Validation only produces warnings.
+  // Typically set on the resource message; request-level overrides are supported.
+  repeated string parent_resource = 2;
+}
+
+// MethodBehavior describes special behaviors of a method that affect
+// code generation and tooling.
+enum MethodBehavior {
+  // Indicates that the method behavior is default and is not specified.
+  // For instance, an Update method will lose its update semantics if this value
+  // is set.
+  // Does not mean anything if set along with other values.
+  METHOD_BEHAVIOR_UNSPECIFIED = 0;
+
+  // Indicates that the method is used to update a resource or a number of
+  // resources, therefore it requires a reset mask to unset fields.
+  // This will enable SDKs to generate the reset mask on request, as well as the
+  // gateway to pass and sanitize it. The CLI will add flags to set partial or
+  // full updates and custom reset masks.
+  METHOD_UPDATER = 2;
+
+  // Indicates that the method is used to list something, and supports
+  // pagination.
+  METHOD_PAGINATED = 3;
+
+  // Indicates that the method will create an operation, which doesn't have a
+  // gettable resource after its completion, and therefore must not call a `get`
+  // method. For instance, it can be used for long-running operations that
+  // don't return any resource, or for resource deletion operations.
+  METHOD_WITHOUT_GET = 4;
+}
+
+// SubfieldSettings describes overrides for some settings for subfields of a
+// field. Overrides are applied to fields in order of appearance, so the first
+// matching override is applied, and the rest are ignored.
+//
+// Example:
+// ```protobuf
+// message MyMessage {
+//   string field1 = 1;
+// }
+// message MyMessage2 {
+//   MyMessage field2 = 1 [(subfield_settings) = { field_path: "field1", is_required: true }];
+// }
+// ```
+// In this example, `field1` in `MyMessage2` is required, even if it is not
+// required in `MyMessage`.
+// The following example will override the setting again:
+// ```protobuf
+// service MyService {
+//   rpc MyMethod(MyMessage2) returns (MyMessage2) {
+//     option (method_behavior) = METHOD_UPDATER;
+//     option (request_fields) = { field_path: "field2.field1", is_required: false };
+//   }
+// }
+// ```
+// In this example, `field1` in `MyMessage2` is not required for the `MyMethod`,
+// even if it is required in `MyMessage2`.
+message SubfieldSettings {
+  // Subfield path in the message, for example `metadata.parent_id` or `metadata.name`.
+  // Must be a valid SelectMask.
+  // May match several fields, if necessary. For example, `some.*.subfield` or
+  // `some.(subfield,another_field)`.
+  string field_path = 1;
+
+  // For fields annotated with this option, values are treated as NIDs and
+  // warnings are emitted when they are not valid. These warnings are separate from server-side validation.
+  NIDFieldSettings nid = 2;
+
+  // Mark a field as required, even if it is not required in the message it contains.
+  // Unlike cel expressions, this setting can be reflected in tools documentation and
+  // help messages.
+  optional bool is_required = 4;
+}

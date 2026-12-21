@@ -1,16 +1,74 @@
-This is the Kestra plugin template. Use it as a starting point for building a new plugin.
+# How to use the Nebius AI Cloud plugin
 
-## What this template ships
+The Nebius plugin lets Kestra flows create and manage compute instances (including GPU instances), block disks and shared filesystems on [Nebius AI Cloud](https://nebius.com), list the GPU platforms and presets a project can use, and start a flow when instances enter a given state.
 
-- `Example` is a sample `RunnableTask` that reverses an input string.
-- `Trigger` is a sample polling trigger that fires an execution at random.
+The plugin calls the Nebius gRPC API (`*.api.nebius.cloud:443`) directly.
 
-## How to build your plugin
+## Authentication
 
-1. Rename the package `io.kestra.plugin.nebius` to your own, for example `io.kestra.plugin.myservice`.
-2. Update `group`, `name`, `title`, and `description` in `src/main/resources/metadata/index.yaml`.
-3. Replace `src/main/resources/icons/plugin-icon.svg` with your service's icon.
-4. Replace the `Example` and `Trigger` classes with your real tasks and triggers.
-5. Replace this how-to with documentation for your plugin.
+Tasks and the trigger authenticate as a Nebius **service account** with an **authorized key**:
 
-Run `./gradlew lintPluginDocs` before pushing to validate the plugin documentation.
+- `serviceAccountId`: ID of the service account, e.g. `serviceaccount-e00...`
+- `publicKeyId`: ID of the authorized key, e.g. `publickey-e00...`
+- `privateKey`: the PEM private key of that authorized key (PKCS#8 or PKCS#1)
+
+Store the private key as a [Kestra secret](https://kestra.io/docs/concepts/secret). The plugin signs a short-lived JWT with it and exchanges it for an IAM access token, which it reuses until shortly before it expires.
+
+To avoid repeating the credentials on every task, set them once with [plugin defaults](https://kestra.io/docs/workflow-components/plugin-defaults):
+
+```yaml
+pluginDefaults:
+  - type: io.kestra.plugin.nebius
+    values:
+      serviceAccountId: "{{ secret('NEBIUS_SA_ID') }}"
+      publicKeyId: "{{ secret('NEBIUS_KEY_ID') }}"
+      privateKey: "{{ secret('NEBIUS_PRIVATE_KEY') }}"
+```
+
+`apiDomain` defaults to `api.nebius.cloud:443`. Only `nebius.cloud` domains are accepted. To point the plugin at a mock or proxy endpoint, an operator can lift this check by setting `allowCustomApiDomain: true` under `kestra.plugins.configurations` in the Kestra configuration, with one entry per task or trigger type. Flows cannot set it.
+
+```yaml
+kestra:
+  plugins:
+    configurations:
+      - type: io.kestra.plugin.nebius.instances.Create
+        values:
+          allowCustomApiDomain: true
+```
+
+## Tasks
+
+### Instances (`io.kestra.plugin.nebius.instances`)
+
+- `Create` creates an instance with a boot disk and one network interface.
+  - Required: `projectId`, `name`, `platform`, `preset`, `subnetId`, and exactly one of `bootDiskImageFamily` (a new managed boot disk) or `bootDiskId` (an existing disk).
+  - Optional: `bootDiskSizeGibibytes` (default 100), `bootDiskType` (default `NETWORK_SSD`), `publicIp` (default `true`), `cloudInitUserData`, `labels`, `waitForStatus` (e.g. `RUNNING`), `pollInterval` (default `PT5S`, minimum `PT1S`), `waitTimeout` (default `PT15M`).
+  - Outputs: `instanceId`, `name`, `status`, `ip`, `privateIp`, `operationId`.
+- `Get` returns one instance by `instanceId`.
+- `List` returns the instances of a `projectId`.
+- `Start`, `Stop` and `Delete` act on one `instanceId`. By default they wait for the operation to finish (`wait`, `waitTimeout`, `pollInterval`).
+
+### Volumes (`io.kestra.plugin.nebius.volumes`)
+
+- `Create` creates a block disk (`kind: DISK`, the default) or a shared filesystem (`kind: FILESYSTEM`). Required: `projectId`, `name`, `sizeGibibytes`.
+- `List` returns the disks or filesystems of a `projectId`.
+- `Delete` deletes one disk or filesystem by `volumeId` and `kind`.
+
+### GPU platforms (`io.kestra.plugin.nebius.gpu`)
+
+- `List` returns the platforms of a `projectId` with their presets (vCPUs, memory, GPUs). Only GPU platforms are returned unless `gpuOnly: false`. Use the platform and preset names in `instances.Create`.
+
+## Triggers
+
+`io.kestra.plugin.nebius.instances.Trigger` lists the instances of `projectId` every `interval` (default `PT5M`) and starts an execution when instances enter `status` (e.g. `STOPPED`) since the previous poll.
+
+- Required: `projectId`, `status`.
+- Optional: `instanceIds` to only watch some instances, `interval`.
+- Outputs: `{{ trigger.status }}`, `{{ trigger.ids }}`, `{{ trigger.instances }}`.
+
+The first poll only records the instances already in that state. The IDs seen are kept in the namespace KV store, so each instance fires once per entry into the state.
+
+## Things to know
+
+- Instances bill until they are stopped or deleted. Put an `instances.Delete` task in the flow's `finally` block with `instanceId: "{{ outputs.<create task id>.instanceId }}"` and `runIf: "{{ outputs.<create task id>.instanceId ?? false }}"`, so it is skipped when the create step failed.
+- If `Create` fails after the instance was requested (operation error, timeout, `ERROR` state, killed execution), it deletes the instance and says so in the error message.

@@ -37,16 +37,29 @@
 
 # Kestra Nebius Plugin
 
+Kestra plugin for managing **Nebius AI Cloud** compute resources from workflows, using the Nebius gRPC API.
+
 ## Why
 
-- What user problem does this solve? Teams need a concrete starting point for building and validating new Kestra plugins without recreating the same project scaffolding from scratch.
-- Why would a team adopt this plugin in a workflow? It gives plugin authors a ready-made reference repo they can adapt alongside their own build, test, and publishing workflow.
-- What operational/business outcome does it enable? It shortens plugin delivery time, reduces setup mistakes, and makes internal or partner plugin development more repeatable.
+- Teams running AI training and inference on Nebius can create GPU instances for a job and delete them when it ends, from the same flow that runs the job.
+- Disks and shared filesystems can be created and cleaned up alongside the instances that use them.
+- Flows can react to instance state changes (for example an instance stopping) with a polling trigger.
 
 ## What
 
-- Provides plugin components under `io.kestra.plugin.nebius`.
-- Includes classes such as `Example`, `Trigger`.
+- **`instances`**: `Create`, `Get`, `List`, `Start`, `Stop`, `Delete`, `Trigger`
+- **`volumes`**: `Create`, `List`, `Delete` (block disks and shared filesystems)
+- **`gpu`**: `List` (platforms and presets)
+
+Tasks authenticate with a service account authorized key. See `src/main/resources/doc/io.kestra.plugin.nebius.md` for details.
+
+## Build & test
+
+```bash
+./gradlew lintPluginDocs test --console=plain
+```
+
+Tests run offline against a local fake gRPC server implementing the Nebius services they call.
 
 ## Running Kestra locally with this plugin
 

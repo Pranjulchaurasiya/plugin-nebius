@@ -1,8 +1,8 @@
 group: io.kestra.plugin.nebius
 name: "nebius"
-title: "Nebius"
-description: "Tasks to manage Nebius GPU cloud resources."
-body: ""
+title: "Nebius AI Cloud"
+description: "Tasks and triggers to manage Nebius AI Cloud GPU instances, disks, filesystems, and platforms."
+body: "Create, start, stop, and delete Nebius AI Cloud GPU virtual machines, manage disks and shared filesystems, list GPU platforms and presets, and react to instance state changes directly from Kestra flows."
 videos: []
 createdBy: "Kestra Core Team"
 managedBy: "Kestra Core Team"

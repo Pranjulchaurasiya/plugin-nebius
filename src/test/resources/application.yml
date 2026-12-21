@@ -7,3 +7,39 @@ kestra:
     type: local
     local:
       base-path: /tmp/unittest
+  plugins:
+    # Lets tests point apiDomain at the local fake gRPC server
+    configurations:
+      - type: io.kestra.plugin.nebius.instances.Create
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.instances.Get
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.instances.List
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.instances.Start
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.instances.Stop
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.instances.Delete
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.instances.Trigger
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.volumes.Create
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.volumes.List
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.volumes.Delete
+        values:
+          allowCustomApiDomain: true
+      - type: io.kestra.plugin.nebius.gpu.List
+        values:
+          allowCustomApiDomain: true

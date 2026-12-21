@@ -9,6 +9,7 @@ plugins {
     id "com.gradleup.shadow" version "9.6.1"
     id 'signing'
     id 'net.researchgate.release' version '3.2.0'
+    id 'com.google.protobuf' version '0.9.5'
 }
 
 def isBuildSnapshot = version.toString().endsWith("-SNAPSHOT")
@@ -36,6 +37,15 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs.add("-parameters")
 }
 
+// gRPC 1.76 and proto-google-common-protos (from the GCP libraries-bom) need protobuf 4.x, but Kestra
+// core pins 3.25.x. enforcedPlatform can't be overridden by constraints, so force at the plugin level,
+// as plugin-gcp does. The generated stubs use the same protoc version.
+configurations.all {
+    resolutionStrategy {
+        force "com.google.protobuf:protobuf-java:${protobufVersion}"
+    }
+}
+
 dependencies {
     // Platform
     annotationProcessor enforcedPlatform("io.kestra:platform:$kestraVersion")
@@ -49,6 +59,34 @@ dependencies {
     annotationProcessor group: "io.kestra", name: "processor", version: kestraVersion
     compileOnly group: "io.kestra", name: "core", version: kestraVersion
     compileOnly group: "io.kestra", name: "script", version: kestraVersion
+
+    // Nebius gRPC API (versions come from the Kestra platform BOM)
+    implementation "io.grpc:grpc-netty-shaded"
+    implementation "io.grpc:grpc-protobuf"
+    implementation "io.grpc:grpc-stub"
+    implementation "com.google.protobuf:protobuf-java"
+}
+
+/**********************************************************************************************************************\
+ * Protobuf: Java stubs generated from the vendored Nebius API protos in src/main/proto
+ **********************************************************************************************************************/
+protobuf {
+    protoc {
+        artifact = "com.google.protobuf:protoc:${protobufVersion}"
+    }
+    plugins {
+        grpc {
+            artifact = "io.grpc:protoc-gen-grpc-java:${grpcVersion}"
+        }
+    }
+    generateProtoTasks {
+        all()*.plugins {
+            grpc {
+                // avoid javax.annotation.Generated, which is not on the classpath
+                option '@generated=omit'
+            }
+        }
+    }
 }
 
 
@@ -87,6 +125,7 @@ dependencies {
     testImplementation "org.junit.jupiter:junit-jupiter-engine"
     testImplementation "org.hamcrest:hamcrest"
     testImplementation "org.hamcrest:hamcrest-library"
+    testImplementation "io.grpc:grpc-inprocess"
 }
 
 /**********************************************************************************************************************\

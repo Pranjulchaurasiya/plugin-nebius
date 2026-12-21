@@ -1,0 +1,8 @@
+group: io.kestra.plugin.nebius.instances
+name: "instances"
+title: "Instances"
+description: "Tasks and a trigger to create, inspect, start, stop, and delete Nebius AI Cloud compute instances."
+body: ""
+videos: []
+createdBy: "Kestra Core Team"
+managedBy: "Kestra Core Team"

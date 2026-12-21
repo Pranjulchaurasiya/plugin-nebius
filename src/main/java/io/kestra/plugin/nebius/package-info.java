@@ -1,7 +1,10 @@
 @PluginSubGroup(
-    title = "Example plugin",
-    description = "A plugin to show how to build a plugin in Kestra.",
-    categories = PluginSubGroup.PluginCategory.DATA
+    title = "Nebius AI Cloud",
+    description = "Tasks and triggers to manage Nebius AI Cloud compute instances, disks, filesystems, and GPU platforms.",
+    categories = {
+        PluginSubGroup.PluginCategory.CLOUD,
+        PluginSubGroup.PluginCategory.INFRASTRUCTURE
+    }
 )
 package io.kestra.plugin.nebius;
 
