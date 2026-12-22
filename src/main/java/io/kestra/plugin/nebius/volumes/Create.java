@@ -1,5 +1,6 @@
 package io.kestra.plugin.nebius.volumes;
 
+import ai.nebius.pub.common.v1.Operation;
 import ai.nebius.pub.common.v1.ResourceMetadata;
 import ai.nebius.pub.compute.v1.CreateDiskRequest;
 import ai.nebius.pub.compute.v1.CreateFilesystemRequest;
@@ -12,14 +13,14 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.nebius.AbstractNebiusTask;
+import io.kestra.plugin.nebius.AbstractNebiusOperationTask;
+import io.kestra.plugin.nebius.NebiusClient;
 import io.kestra.plugin.nebius.models.DiskType;
 import io.kestra.plugin.nebius.models.FilesystemType;
 import io.kestra.plugin.nebius.models.VolumeInfo;
 import io.kestra.plugin.nebius.models.VolumeKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
-import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -27,9 +28,8 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 
-import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 @SuperBuilder
 @ToString(callSuper = true)
@@ -40,7 +40,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
     title = "Create a Nebius disk or shared filesystem",
     description = """
         Creates a Nebius AI Cloud block disk (`kind: DISK`) or shared filesystem (`kind: FILESYSTEM`) and waits until the
-        create operation finishes.
+        create operation finishes. If waiting fails (operation error or timeout) or the execution is killed, the task requests
+        the deletion of the disk or filesystem so it does not keep billing.
         """
 )
 @Plugin(
@@ -86,20 +87,35 @@ import java.util.concurrent.atomic.AtomicBoolean;
         )
     }
 )
-public class Create extends AbstractNebiusTask implements RunnableTask<Create.Output> {
+public class Create extends AbstractNebiusOperationTask implements RunnableTask<Create.Output> {
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Project ID", description = "ID of the Nebius project (parent), e.g. `project-e00...`.")
+    @Schema(
+        title = "Project ID",
+        description = """
+            ID of the Nebius project (parent), e.g. `project-e00...`.
+            """
+    )
     private Property<String> projectId;
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Name", description = "Name of the disk or filesystem, unique within the project.")
+    @Schema(
+        title = "Name",
+        description = """
+            Name of the disk or filesystem, unique within the project.
+            """
+    )
     private Property<String> name;
 
     @Builder.Default
     @PluginProperty(group = "main")
-    @Schema(title = "Kind", description = "`DISK` for a block disk or `FILESYSTEM` for a shared filesystem. Defaults to `DISK`.")
+    @Schema(
+        title = "Kind",
+        description = """
+            `DISK` for a block disk or `FILESYSTEM` for a shared filesystem. Defaults to `DISK`.
+            """
+    )
     private Property<VolumeKind> kind = Property.ofValue(VolumeKind.DISK);
 
     @NotNull
@@ -109,36 +125,41 @@ public class Create extends AbstractNebiusTask implements RunnableTask<Create.Ou
 
     @Builder.Default
     @PluginProperty(group = "advanced")
-    @Schema(title = "Disk type", description = "Type of the disk when `kind` is `DISK`. Defaults to `NETWORK_SSD`.")
+    @Schema(
+        title = "Disk type",
+        description = """
+            Type of the disk when `kind` is `DISK`. Defaults to `NETWORK_SSD`.
+            """
+    )
     private Property<DiskType> diskType = Property.ofValue(DiskType.NETWORK_SSD);
 
     @Builder.Default
     @PluginProperty(group = "advanced")
-    @Schema(title = "Filesystem type", description = "Type of the filesystem when `kind` is `FILESYSTEM`. Defaults to `NETWORK_SSD`.")
+    @Schema(
+        title = "Filesystem type",
+        description = """
+            Type of the filesystem when `kind` is `FILESYSTEM`. Defaults to `NETWORK_SSD`.
+            """
+    )
     private Property<FilesystemType> filesystemType = Property.ofValue(FilesystemType.NETWORK_SSD);
 
     @PluginProperty(group = "advanced")
-    @Schema(title = "Source image family", description = "Optional image family to create the disk from, e.g. `ubuntu24.04-cuda12`. Disks only.")
+    @Schema(
+        title = "Source image family",
+        description = """
+            Optional image family to create the disk from, e.g. `ubuntu24.04-cuda12`. Disks only.
+            """
+    )
     private Property<String> sourceImageFamily;
 
     @PluginProperty(group = "advanced")
-    @Schema(title = "Labels", description = "Labels to set on the disk or filesystem.")
+    @Schema(
+        title = "Labels",
+        description = """
+            Labels to set on the disk or filesystem.
+            """
+    )
     private Property<Map<String, String>> labels;
-
-    @Builder.Default
-    @PluginProperty(group = "advanced")
-    @Schema(title = "Wait timeout", description = "Maximum time to wait for the create operation. Defaults to `PT10M`.")
-    private Property<Duration> waitTimeout = Property.ofValue(Duration.ofMinutes(10));
-
-    @Builder.Default
-    @PluginProperty(group = "advanced")
-    @Schema(title = "Poll interval", description = "Interval between operation status checks. Defaults to `PT5S`; values below `PT1S` are raised to `PT1S`.")
-    private Property<Duration> pollInterval = Property.ofValue(Duration.ofSeconds(5));
-
-    @Getter(AccessLevel.NONE)
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
-    private final AtomicBoolean killed = new AtomicBoolean(false);
 
     @Override
     public Output run(RunContext runContext) throws Exception {
@@ -157,28 +178,48 @@ public class Create extends AbstractNebiusTask implements RunnableTask<Create.Ou
             .setName(renderRequired(runContext, this.name, "name"))
             .putAllLabels(runContext.render(this.labels).asMap(String.class, String.class))
             .build();
-        var rTimeout = runContext.render(this.waitTimeout).as(Duration.class).orElse(Duration.ofMinutes(10));
-        var rPoll = atLeastMinPollInterval(runContext, runContext.render(this.pollInterval).as(Duration.class).orElse(Duration.ofSeconds(5)));
+        var wait = renderWait(runContext);
+        var logger = runContext.logger();
 
         try (var client = createClient(runContext)) {
-            var operation = switch (rKind) {
-                case DISK -> client.createDisk(CreateDiskRequest.newBuilder()
+            var request = createRequest(runContext, client, rKind, metadata, rSize);
+            var operation = createUninterruptibly(request);
+            var id = operation.getResourceId();
+            logger.info("Creating Nebius {} {} (operation {})", rKind, id, operation.getId());
+            try {
+                operation = awaitOperation(client, operation, wait);
+                if (id.isEmpty()) {
+                    id = operation.getResourceId();
+                }
+                var volume = rKind == VolumeKind.DISK ? client.getDisk(id) : client.getFilesystem(id);
+                failIfKilled(rKind + " " + id);
+                return Output.builder().volume(volume).operationId(operation.getId()).build();
+            } catch (Exception e) {
+                throw cleanUpFailedCreate(logger, rKind.name(), id, rKind == VolumeKind.DISK ? client::deleteDisk : client::deleteFilesystem, e);
+            }
+        }
+    }
+
+    private Supplier<Operation> createRequest(RunContext runContext, NebiusClient client, VolumeKind kind, ResourceMetadata metadata, long sizeGibibytes)
+        throws Exception {
+        return switch (kind) {
+            case DISK -> {
+                var request = CreateDiskRequest.newBuilder()
                     .setMetadata(metadata)
-                    .setSpec(diskSpec(runContext, rSize))
-                    .build());
-                case FILESYSTEM -> client.createFilesystem(CreateFilesystemRequest.newBuilder()
+                    .setSpec(diskSpec(runContext, sizeGibibytes))
+                    .build();
+                yield () -> client.createDisk(request);
+            }
+            case FILESYSTEM -> {
+                var request = CreateFilesystemRequest.newBuilder()
                     .setMetadata(metadata)
                     .setSpec(FilesystemSpec.newBuilder()
-                        .setSizeGibibytes(rSize)
+                        .setSizeGibibytes(sizeGibibytes)
                         .setType(runContext.render(this.filesystemType).as(FilesystemType.class).orElse(FilesystemType.NETWORK_SSD).toProto()))
-                    .build());
-            };
-            runContext.logger().info("Creating Nebius {} {} (operation {})", rKind, operation.getResourceId(), operation.getId());
-            operation = client.awaitOperation(operation, rTimeout, rPoll, killed::get);
-            var id = operation.getResourceId();
-            var volume = rKind == VolumeKind.DISK ? client.getDisk(id) : client.getFilesystem(id);
-            return Output.builder().volume(volume).operationId(operation.getId()).build();
-        }
+                    .build();
+                yield () -> client.createFilesystem(request);
+            }
+        };
     }
 
     private DiskSpec diskSpec(RunContext runContext, long sizeGibibytes) throws Exception {
@@ -188,11 +229,6 @@ public class Create extends AbstractNebiusTask implements RunnableTask<Create.Ou
         runContext.render(this.sourceImageFamily).as(String.class).filter(v -> !v.isBlank())
             .ifPresent(family -> spec.setSourceImageFamily(SourceImageFamily.newBuilder().setImageFamily(family)));
         return spec.build();
-    }
-
-    @Override
-    public void kill() {
-        killed.set(true);
     }
 
     @Builder

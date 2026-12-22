@@ -30,10 +30,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * gRPC client for the Nebius AI Cloud compute API. Service hosts follow the
- * {@code {service}.{apiDomain}} convention of the official SDKs, e.g. {@code compute.api.nebius.cloud:443}.
- */
 public class NebiusClient implements Closeable {
     public static final String DEFAULT_API_DOMAIN = "api.nebius.cloud:443";
     // Operator-only plugin configuration that lifts the apiDomain restriction (mock servers in tests)
@@ -59,8 +55,6 @@ public class NebiusClient implements Closeable {
         this.tokenChannel = endpoints.compute().equals(endpoints.tokens()) ? computeChannel : endpoints.channel(endpoints.tokens());
         this.credentials = new BearerCredentials(new TokenProvider(jwt, tokenChannel, clock));
     }
-
-    // ---- instances ----
 
     public InstanceInfo getInstance(String id) {
         return InstanceInfo.of(call("get instance " + id, () -> stub(InstanceServiceGrpc.newBlockingStub(computeChannel))
@@ -106,8 +100,6 @@ public class NebiusClient implements Closeable {
         return call("delete instance " + id, () -> stub(InstanceServiceGrpc.newBlockingStub(computeChannel))
             .delete(DeleteInstanceRequest.newBuilder().setId(id).build()));
     }
-
-    // ---- disks and filesystems ----
 
     public VolumeInfo getDisk(String id) {
         return VolumeInfo.of(call("get disk " + id, () -> stub(DiskServiceGrpc.newBlockingStub(computeChannel))
@@ -157,8 +149,6 @@ public class NebiusClient implements Closeable {
             .delete(DeleteFilesystemRequest.newBuilder().setId(id).build()));
     }
 
-    // ---- platforms ----
-
     public List<PlatformInfo> listPlatforms(String projectId) {
         var stub = PlatformServiceGrpc.newBlockingStub(computeChannel);
         return paginate("list platforms", token -> {
@@ -168,12 +158,7 @@ public class NebiusClient implements Closeable {
         });
     }
 
-    // ---- operations ----
-
-    /**
-     * Polls {@code nebius.common.v1.OperationService/Get} on the compute endpoint until the operation has
-     * {@code finished_at} set, then fails if its status is not OK.
-     */
+    /** Polls until {@code finished_at} is set, then fails if the operation status is not OK. */
     public Operation awaitOperation(Operation operation, Duration timeout, Duration pollInterval, BooleanSupplier killed) {
         var deadline = clock.instant().plus(timeout);
         var current = operation;
@@ -198,8 +183,6 @@ public class NebiusClient implements Closeable {
         }
         return current;
     }
-
-    // ---- plumbing ----
 
     private <S extends AbstractStub<S>> S stub(S stub) {
         return stub.withCallCredentials(credentials).withDeadlineAfter(CALL_DEADLINE.toMillis(), TimeUnit.MILLISECONDS);

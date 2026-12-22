@@ -15,11 +15,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Builds the short-lived RS256 JWT that Nebius exchanges for an IAM access token.
- * Header: {@code kid} = public key ID. Claims: {@code iss} = {@code sub} = service account ID,
- * {@code aud} = the Nebius token service, valid for one minute (same as the official SDKs).
- */
+/** The audience and one-minute lifetime match the official Nebius SDKs. */
 public final class ServiceAccountJwt {
     public static final String AUDIENCE = "token-service.iam.new.nebiuscloud.net";
     static final Duration LIFETIME = Duration.ofMinutes(1);

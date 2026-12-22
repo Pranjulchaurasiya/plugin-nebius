@@ -18,7 +18,9 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @Schema(
     title = "Delete a Nebius instance",
-    description = "Deletes a Nebius AI Cloud compute instance and, by default, waits until the delete operation finishes."
+    description = """
+        Deletes a Nebius AI Cloud compute instance and, by default, waits until the delete operation finishes.
+        """
 )
 @Plugin(
     examples = {

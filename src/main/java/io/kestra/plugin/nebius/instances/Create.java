@@ -18,27 +18,23 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.nebius.AbstractNebiusTask;
-import io.kestra.plugin.nebius.NebiusApiException;
+import io.kestra.plugin.nebius.AbstractNebiusOperationTask;
 import io.kestra.plugin.nebius.NebiusClient;
 import io.kestra.plugin.nebius.models.DiskType;
 import io.kestra.plugin.nebius.models.InstanceInfo;
 import io.kestra.plugin.nebius.models.InstanceState;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
-import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-import org.slf4j.Logger;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 @SuperBuilder
 @ToString(callSuper = true)
@@ -50,8 +46,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
     description = """
         Creates a Nebius AI Cloud compute instance with a boot disk and one network interface, waits for the create
         operation to finish and, when `waitForStatus` is set, until the instance reaches that state.
-        If waiting fails (operation error, timeout, `ERROR` state) or the execution is killed, the instance is deleted
-        so it does not keep billing.
+        If waiting fails (operation error, timeout, `ERROR` state) or the execution is killed, the task requests the deletion of the instance
+        so it does not keep billing. `waitTimeout` covers the create operation and `waitForStatus` together.
         """
 )
 @Plugin(
@@ -94,32 +90,57 @@ import java.util.concurrent.atomic.AtomicBoolean;
         )
     }
 )
-public class Create extends AbstractNebiusTask implements RunnableTask<Create.Output> {
+public class Create extends AbstractNebiusOperationTask implements RunnableTask<Create.Output> {
     static final String NETWORK_INTERFACE_NAME = "eth0";
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Project ID", description = "ID of the Nebius project (parent) to create the instance in, e.g. `project-e00...`.")
+    @Schema(
+        title = "Project ID",
+        description = """
+            ID of the Nebius project (parent) to create the instance in, e.g. `project-e00...`.
+            """
+    )
     private Property<String> projectId;
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Instance name", description = "Name of the instance, unique within the project.")
+    @Schema(
+        title = "Instance name",
+        description = """
+            Name of the instance, unique within the project.
+            """
+    )
     private Property<String> name;
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Platform", description = "Compute platform, e.g. `gpu-h100-sxm`. List them with `io.kestra.plugin.nebius.gpu.List`.")
+    @Schema(
+        title = "Platform",
+        description = """
+            Compute platform, e.g. `gpu-h100-sxm`. List them with `io.kestra.plugin.nebius.gpu.List`.
+            """
+    )
     private Property<String> platform;
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Preset", description = "Resource preset of the platform, e.g. `1gpu-16vcpu-200gb`.")
+    @Schema(
+        title = "Preset",
+        description = """
+            Resource preset of the platform, e.g. `1gpu-16vcpu-200gb`.
+            """
+    )
     private Property<String> preset;
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Subnet ID", description = "ID of the VPC subnet for the network interface, e.g. `vpcsubnet-e00...`.")
+    @Schema(
+        title = "Subnet ID",
+        description = """
+            ID of the VPC subnet for the network interface, e.g. `vpcsubnet-e00...`.
+            """
+    )
     private Property<String> subnetId;
 
     @PluginProperty(group = "main")
@@ -133,75 +154,92 @@ public class Create extends AbstractNebiusTask implements RunnableTask<Create.Ou
     private Property<String> bootDiskImageFamily;
 
     @PluginProperty(group = "advanced")
-    @Schema(title = "Existing boot disk ID", description = "ID of an existing disk to boot from instead of creating one from `bootDiskImageFamily`.")
+    @Schema(
+        title = "Existing boot disk ID",
+        description = """
+            ID of an existing disk to boot from instead of creating one from `bootDiskImageFamily`.
+            """
+    )
     private Property<String> bootDiskId;
 
     @Builder.Default
     @PluginProperty(group = "advanced")
-    @Schema(title = "Boot disk size in GiB", description = "Size of the new boot disk. Defaults to 100.")
+    @Schema(
+        title = "Boot disk size in GiB",
+        description = """
+            Size of the new boot disk. Defaults to 100.
+            """
+    )
     private Property<Long> bootDiskSizeGibibytes = Property.ofValue(100L);
 
     @Builder.Default
     @PluginProperty(group = "advanced")
-    @Schema(title = "Boot disk type", description = "Type of the new boot disk. Defaults to `NETWORK_SSD`.")
+    @Schema(
+        title = "Boot disk type",
+        description = """
+            Type of the new boot disk. Defaults to `NETWORK_SSD`.
+            """
+    )
     private Property<DiskType> bootDiskType = Property.ofValue(DiskType.NETWORK_SSD);
 
     @Builder.Default
     @PluginProperty(group = "advanced")
-    @Schema(title = "Public IP", description = "Whether to allocate a public IPv4 address. Defaults to `true`.")
+    @Schema(
+        title = "Public IP",
+        description = """
+            Whether to allocate a public IPv4 address. Defaults to `true`.
+            """
+    )
     private Property<Boolean> publicIp = Property.ofValue(true);
 
     @PluginProperty(group = "advanced")
-    @Schema(title = "cloud-init user data", description = "cloud-init configuration, for example to add SSH keys or install packages at boot.")
+    @Schema(
+        title = "cloud-init user data",
+        description = """
+            cloud-init configuration, for example to add SSH keys or install packages at boot.
+            """
+    )
     private Property<String> cloudInitUserData;
 
     @PluginProperty(group = "advanced")
-    @Schema(title = "Labels", description = "Labels to set on the instance.")
+    @Schema(
+        title = "Labels",
+        description = """
+            Labels to set on the instance.
+            """
+    )
     private Property<Map<String, String>> labels;
 
     @PluginProperty(group = "advanced")
     @Schema(
         title = "Wait for status",
-        description = "Instance state to wait for after the create operation finishes, e.g. `RUNNING`. When not set, the task returns once the operation finishes."
+        description = """
+            Instance state to wait for after the create operation finishes, e.g. `RUNNING`. When not set, the task returns once the operation finishes.
+            """
     )
     private Property<InstanceState> waitForStatus;
-
-    @Builder.Default
-    @PluginProperty(group = "advanced")
-    @Schema(title = "Poll interval", description = "Interval between status checks. Defaults to `PT5S`; values below `PT1S` are raised to `PT1S`.")
-    private Property<Duration> pollInterval = Property.ofValue(Duration.ofSeconds(5));
-
-    @Builder.Default
-    @PluginProperty(group = "advanced")
-    @Schema(title = "Wait timeout", description = "Maximum time for the create operation and `waitForStatus` together. Defaults to `PT15M`.")
-    private Property<Duration> waitTimeout = Property.ofValue(Duration.ofMinutes(15));
-
-    @Getter(AccessLevel.NONE)
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
-    private final AtomicBoolean killed = new AtomicBoolean(false);
 
     @Override
     public Output run(RunContext runContext) throws Exception {
         var request = buildRequest(runContext);
         var rWaitForStatus = runContext.render(this.waitForStatus).as(InstanceState.class).orElse(null);
-        var rPoll = atLeastMinPollInterval(runContext, runContext.render(this.pollInterval).as(Duration.class).orElse(Duration.ofSeconds(5)));
-        var rTimeout = runContext.render(this.waitTimeout).as(Duration.class).orElse(Duration.ofMinutes(15));
+        var wait = renderWait(runContext);
         var logger = runContext.logger();
-        var deadline = Instant.now().plus(rTimeout);
+        var deadline = Instant.now().plus(wait.timeout());
 
         try (var client = createClient(runContext)) {
-            var operation = client.createInstance(request);
+            var operation = createUninterruptibly(() -> client.createInstance(request));
             var instanceId = operation.getResourceId();
             logger.info("Creating Nebius instance {} (operation {})", instanceId, operation.getId());
             try {
-                operation = client.awaitOperation(operation, rTimeout, rPoll, killed::get);
+                operation = awaitOperation(client, operation, wait);
                 if (instanceId.isEmpty()) {
                     instanceId = operation.getResourceId();
                 }
                 var instance = rWaitForStatus != null
-                    ? waitForStatus(client, instanceId, rWaitForStatus, rPoll, deadline)
+                    ? waitForStatus(client, instanceId, rWaitForStatus, wait.interval(), deadline)
                     : client.getInstance(instanceId);
+                failIfKilled("instance " + instanceId);
                 logger.info("Nebius instance {} is {}", instanceId, instance.getStatus());
                 return Output.builder()
                     .instanceId(instance.getId())
@@ -212,13 +250,7 @@ public class Create extends AbstractNebiusTask implements RunnableTask<Create.Ou
                     .operationId(operation.getId())
                     .build();
             } catch (Exception e) {
-                var interrupted = Thread.interrupted();
-                var deleted = deleteQuietly(client, instanceId, logger);
-                if (interrupted) {
-                    Thread.currentThread().interrupt();
-                }
-                throw new IllegalStateException("Failed while creating Nebius instance " + instanceId + "; "
-                    + (deleted ? "it was deleted or never created" : "deletion failed, delete it manually") + ": " + e.getMessage(), e);
+                throw cleanUpFailedCreate(logger, "instance", instanceId, client::deleteInstance, e);
             }
         }
     }
@@ -276,9 +308,7 @@ public class Create extends AbstractNebiusTask implements RunnableTask<Create.Ou
         throws InterruptedException {
         var instance = client.getInstance(instanceId);
         while (!target.name().equals(instance.getStatus())) {
-            if (killed.get()) {
-                throw new IllegalStateException("Task was killed while waiting for instance " + instanceId);
-            }
+            failIfKilled("instance " + instanceId);
             if (InstanceState.ERROR.name().equals(instance.getStatus())) {
                 throw new IllegalStateException("Instance " + instanceId + " entered ERROR state while waiting for " + target);
             }
@@ -291,32 +321,6 @@ public class Create extends AbstractNebiusTask implements RunnableTask<Create.Ou
             instance = client.getInstance(instanceId);
         }
         return instance;
-    }
-
-    private static boolean deleteQuietly(NebiusClient client, String instanceId, Logger logger) {
-        if (instanceId == null || instanceId.isEmpty()) {
-            return false;
-        }
-        try {
-            client.deleteInstance(instanceId);
-            logger.warn("Requested deletion of Nebius instance {} after a failed or killed create", instanceId);
-            return true;
-        } catch (NebiusApiException e) {
-            if (e.isNotFound()) {
-                logger.info("Nebius instance {} does not exist, nothing to clean up", instanceId);
-                return true;
-            }
-            logger.error("Could not delete Nebius instance {}; delete it manually: {}", instanceId, e.getMessage(), e);
-            return false;
-        } catch (Exception e) {
-            logger.error("Could not delete Nebius instance {}; delete it manually: {}", instanceId, e.getMessage(), e);
-            return false;
-        }
-    }
-
-    @Override
-    public void kill() {
-        killed.set(true);
     }
 
     @Builder

@@ -21,6 +21,7 @@ import io.grpc.stub.StreamObserver;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -53,6 +54,10 @@ public class FakeNebiusServer implements AutoCloseable {
     public volatile Status.Code failNextOperation;
     /** When true, InstanceService/Create returns an operation but stores no instance (as when creation fails early). */
     public volatile boolean dropCreatedInstances;
+    /** When true, operations never finish. */
+    public volatile boolean holdOperations;
+    /** Delay before DiskService/Create stores the disk and answers. */
+    public volatile Duration diskCreateDelay = Duration.ZERO;
 
     private final Map<String, Operation> operations = new ConcurrentHashMap<>();
     private final AtomicInteger ids = new AtomicInteger();
@@ -239,6 +244,11 @@ public class FakeNebiusServer implements AutoCloseable {
         @Override
         public void create(CreateDiskRequest request, StreamObserver<Operation> observer) {
             calls.add("disks.create " + request.getMetadata().getName());
+            try {
+                Thread.sleep(diskCreateDelay.toMillis());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             var id = nextId("computedisk");
             disks.put(id, Disk.newBuilder()
                 .setMetadata(request.getMetadata().toBuilder().setId(id))
@@ -252,7 +262,10 @@ public class FakeNebiusServer implements AutoCloseable {
         @Override
         public void delete(DeleteDiskRequest request, StreamObserver<Operation> observer) {
             calls.add("disks.delete " + request.getId());
-            disks.remove(request.getId());
+            if (disks.remove(request.getId()) == null) {
+                notFound(observer, request.getId());
+                return;
+            }
             observer.onNext(startOperation("delete disk", request.getId()));
             observer.onCompleted();
         }
@@ -294,7 +307,10 @@ public class FakeNebiusServer implements AutoCloseable {
         @Override
         public void delete(DeleteFilesystemRequest request, StreamObserver<Operation> observer) {
             calls.add("filesystems.delete " + request.getId());
-            filesystems.remove(request.getId());
+            if (filesystems.remove(request.getId()) == null) {
+                notFound(observer, request.getId());
+                return;
+            }
             observer.onNext(startOperation("delete filesystem", request.getId()));
             observer.onCompleted();
         }
@@ -319,7 +335,7 @@ public class FakeNebiusServer implements AutoCloseable {
                 notFound(observer, request.getId());
                 return;
             }
-            var finished = op.hasFinishedAt() ? op : finish(op);
+            var finished = op.hasFinishedAt() || holdOperations ? op : finish(op);
             operations.put(op.getId(), finished);
             observer.onNext(finished);
             observer.onCompleted();

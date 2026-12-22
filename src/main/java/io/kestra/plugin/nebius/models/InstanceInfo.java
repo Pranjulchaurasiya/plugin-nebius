@@ -22,7 +22,12 @@ public class InstanceInfo {
     @Schema(title = "Project ID (parent) of the instance")
     private final String projectId;
 
-    @Schema(title = "Instance state", description = "One of `CREATING`, `UPDATING`, `STARTING`, `RUNNING`, `STOPPING`, `STOPPED`, `DELETING`, `ERROR`.")
+    @Schema(
+        title = "Instance state",
+        description = """
+            One of `CREATING`, `UPDATING`, `STARTING`, `RUNNING`, `STOPPING`, `STOPPED`, `DELETING`, `ERROR`.
+            """
+    )
     private final String status;
 
     @Schema(title = "Compute platform, e.g. `gpu-h100-sxm`")

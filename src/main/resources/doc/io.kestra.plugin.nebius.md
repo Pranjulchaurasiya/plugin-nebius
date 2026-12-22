@@ -45,18 +45,29 @@ kestra:
   - Optional: `bootDiskSizeGibibytes` (default 100), `bootDiskType` (default `NETWORK_SSD`), `publicIp` (default `true`), `cloudInitUserData`, `labels`, `waitForStatus` (e.g. `RUNNING`), `pollInterval` (default `PT5S`, minimum `PT1S`), `waitTimeout` (default `PT15M`).
   - Outputs: `instanceId`, `name`, `status`, `ip`, `privateIp`, `operationId`.
 - `Get` returns one instance by `instanceId`.
-- `List` returns the instances of a `projectId`.
-- `Start`, `Stop` and `Delete` act on one `instanceId`. By default they wait for the operation to finish (`wait`, `waitTimeout`, `pollInterval`).
+- `List` returns the instances of a `projectId` (see [List tasks](#list-tasks)).
+- `Start`, `Stop` and `Delete` act on one `instanceId`. By default they wait for the operation to finish (`wait`, `waitTimeout`, `pollInterval`). Outputs: `operationId`, `done`.
 
 ### Volumes (`io.kestra.plugin.nebius.volumes`)
 
-- `Create` creates a block disk (`kind: DISK`, the default) or a shared filesystem (`kind: FILESYSTEM`). Required: `projectId`, `name`, `sizeGibibytes`.
-- `List` returns the disks or filesystems of a `projectId`.
-- `Delete` deletes one disk or filesystem by `volumeId` and `kind`.
+- `Create` creates a block disk (`kind: DISK`, the default) or a shared filesystem (`kind: FILESYSTEM`). Required: `projectId`, `name`, `sizeGibibytes`. Outputs: `volume`, `operationId`.
+- `List` returns the disks or filesystems of a `projectId` (see [List tasks](#list-tasks)).
+- `Delete` deletes one disk or filesystem by `volumeId` and `kind`. Outputs: `operationId`, `done`.
 
 ### GPU platforms (`io.kestra.plugin.nebius.gpu`)
 
 - `List` returns the platforms of a `projectId` with their presets (vCPUs, memory, GPUs). Only GPU platforms are returned unless `gpuOnly: false`. Use the platform and preset names in `instances.Create`.
+
+### List tasks
+
+The three `List` tasks take a `fetchType`:
+
+- `FETCH` (default) returns every item in `instances`, `volumes` or `platforms`.
+- `FETCH_ONE` returns the first item in `instance`, `volume` or `platform`.
+- `STORE` writes the items to an ION file in internal storage and returns its `uri`. Use it for projects with many items.
+- `NONE` returns no item.
+
+`size` is the number of items found, whatever the `fetchType`.
 
 ## Triggers
 
@@ -64,11 +75,11 @@ kestra:
 
 - Required: `projectId`, `status`.
 - Optional: `instanceIds` to only watch some instances, `interval`.
-- Outputs: `{{ trigger.status }}`, `{{ trigger.ids }}`, `{{ trigger.instances }}`.
+- Outputs: `{{ trigger.instances }}`, and `{{ trigger.ids }}` as a shortcut for their IDs.
 
 The first poll only records the instances already in that state. The IDs seen are kept in the namespace KV store, so each instance fires once per entry into the state.
 
 ## Things to know
 
 - Instances bill until they are stopped or deleted. Put an `instances.Delete` task in the flow's `finally` block with `instanceId: "{{ outputs.<create task id>.instanceId }}"` and `runIf: "{{ outputs.<create task id>.instanceId ?? false }}"`, so it is skipped when the create step failed.
-- If `Create` fails after the instance was requested (operation error, timeout, `ERROR` state, killed execution), it deletes the instance and says so in the error message.
+- If `instances.Create` or `volumes.Create` fails after the resource was requested (operation error, timeout, `ERROR` state, killed execution), it requests its deletion and says so in the error message. If that deletion fails too, the error names the resource to delete manually.

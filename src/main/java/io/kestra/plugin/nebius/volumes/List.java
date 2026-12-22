@@ -6,17 +6,18 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.nebius.AbstractNebiusTask;
+import io.kestra.plugin.nebius.AbstractNebiusList;
 import io.kestra.plugin.nebius.models.VolumeInfo;
 import io.kestra.plugin.nebius.models.VolumeKind;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
+
+import java.net.URI;
 
 @SuperBuilder
 @ToString(callSuper = true)
@@ -25,7 +26,9 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @Schema(
     title = "List Nebius disks or shared filesystems",
-    description = "Lists the block disks (`kind: DISK`) or shared filesystems (`kind: FILESYSTEM`) of a Nebius project."
+    description = """
+        Lists the block disks (`kind: DISK`) or shared filesystems (`kind: FILESYSTEM`) of a Nebius project.
+        """
 )
 @Plugin(
     examples = {
@@ -48,35 +51,57 @@ import lombok.experimental.SuperBuilder;
         )
     }
 )
-public class List extends AbstractNebiusTask implements RunnableTask<List.Output> {
-    @NotNull
-    @PluginProperty(group = "main")
-    @Schema(title = "Project ID", description = "ID of the Nebius project (parent), e.g. `project-e00...`.")
-    private Property<String> projectId;
-
+public class List extends AbstractNebiusList implements RunnableTask<List.Output> {
     @Builder.Default
     @PluginProperty(group = "main")
-    @Schema(title = "Kind", description = "`DISK` or `FILESYSTEM`. Defaults to `DISK`.")
+    @Schema(
+        title = "Kind",
+        description = """
+            `DISK` or `FILESYSTEM`. Defaults to `DISK`.
+            """
+    )
     private Property<VolumeKind> kind = Property.ofValue(VolumeKind.DISK);
 
     @Override
     public Output run(RunContext runContext) throws Exception {
-        var rProjectId = renderRequired(runContext, this.projectId, "projectId");
+        var rProjectId = renderRequired(runContext, this.getProjectId(), "projectId");
         var rKind = runContext.render(this.kind).as(VolumeKind.class).orElse(VolumeKind.DISK);
         try (var client = createClient(runContext)) {
             var volumes = rKind == VolumeKind.DISK ? client.listDisks(rProjectId) : client.listFilesystems(rProjectId);
             runContext.logger().info("Found {} Nebius {}(s) in project {}", volumes.size(), rKind, rProjectId);
-            return Output.builder().volumes(volumes).size(volumes.size()).build();
+            var fetched = fetch(runContext, volumes);
+            return Output.builder().volumes(fetched.items()).volume(fetched.first()).uri(fetched.uri()).size(fetched.size()).build();
         }
     }
 
     @Builder
     @Getter
     public static class Output implements io.kestra.core.models.tasks.Output {
-        @Schema(title = "Disks or filesystems in the project")
+        @Schema(
+            title = "Disks or filesystems in the project",
+            description = """
+                Set when `fetchType` is `FETCH`.
+                """
+        )
         private final java.util.List<VolumeInfo> volumes;
 
-        @Schema(title = "Number of disks or filesystems")
+        @Schema(
+            title = "First volume found, if any",
+            description = """
+                Set when `fetchType` is `FETCH_ONE`.
+                """
+        )
+        private final VolumeInfo volume;
+
+        @Schema(
+            title = "URI of the stored items",
+            description = """
+                Set when `fetchType` is `STORE`.
+                """
+        )
+        private final URI uri;
+
+        @Schema(title = "Number of disks or filesystems found, whatever the `fetchType`")
         private final Integer size;
     }
 }

@@ -18,7 +18,9 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @Schema(
     title = "Stop a running Nebius instance",
-    description = "Stops a Nebius AI Cloud compute instance and, by default, waits until the stop operation finishes. Disks are kept."
+    description = """
+        Stops a Nebius AI Cloud compute instance and, by default, waits until the stop operation finishes. Disks are kept.
+        """
 )
 @Plugin(
     examples = {

@@ -10,10 +10,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Exchanges the service account JWT for a Nebius IAM access token through
- * {@code nebius.iam.v1.TokenExchangeService/Exchange} and caches it until shortly before it expires.
- */
 public class TokenProvider {
     static final String GRANT_TYPE = "urn:ietf:params:oauth:grant-type:token-exchange";
     static final String REQUESTED_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token";

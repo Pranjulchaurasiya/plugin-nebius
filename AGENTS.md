@@ -18,14 +18,16 @@
 
 Single-module plugin. Nebius has a gRPC-only public API, so Java stubs are generated at build time from the vendored `.proto` files in `src/main/proto` (see its `README.md` for sources and commits) with the `com.google.protobuf` Gradle plugin.
 
-### Key classes
+### Key Plugin Classes
 
 - `io.kestra.plugin.nebius.AbstractNebiusTask`: connection properties (`serviceAccountId`, `publicKeyId`, `privateKey`, `apiDomain`) and the client factory.
+- `io.kestra.plugin.nebius.AbstractNebiusOperationTask`: waiting, polling, kill handling and cleanup of failed creations.
+- `io.kestra.plugin.nebius.AbstractNebiusAction` and `AbstractNebiusList`: bases for the start/stop/delete tasks and for the list tasks (`fetchType`).
 - `io.kestra.plugin.nebius.NebiusClient`: gRPC channels, endpoint resolution, error mapping, pagination and operation polling.
 - `io.kestra.plugin.nebius.auth.ServiceAccountJwt` and `TokenProvider`: sign the service account JWT and exchange it for an IAM token.
 - `io.kestra.plugin.nebius.instances.Trigger`: polling trigger with its state in the namespace KV store.
 
-### Project structure
+### Project Structure
 
 ```
 plugin-nebius/
@@ -37,21 +39,28 @@ plugin-nebius/
 └── README.md
 ```
 
-## Build & test
+### Important Commands
 
 Tests run offline against `FakeNebiusServer`, a local gRPC server implementing the token, compute and operation services.
 
 ```bash
-./gradlew lintPluginDocs test --console=plain
+./gradlew lintPluginDocs check --console=plain
 ```
+
+`check` also runs `verifyShadedGrpcProviders`, which loads the packaged jar to catch lost gRPC service entries that the unshaded test classpath hides.
 
 ## Local rules
 
 - Keep `privateKey` annotated with `@ToString.Exclude`, `@EqualsAndHashCode.Exclude` and `@PluginProperty(secret = true)`.
 - Only `*.nebius.cloud` API domains are allowed unless an operator sets `allowCustomApiDomain` in the plugin configuration.
+- `Trigger` cannot extend `AbstractNebiusTask`: keep its connection properties identical, with the texts from `ConnectionDocs`.
 - Declare dynamic properties as `Property<T>`, render them with `runContext.render(...)`, and keep `lintPluginDocs` passing.
 
 ## References
 
 - https://kestra.io/docs/plugin-developer-guide
 - https://github.com/nebius/api
+
+## Agents
+
+This is a Kestra plugin repository. Use the `kestra-plugins:developer` agent for coding tasks.

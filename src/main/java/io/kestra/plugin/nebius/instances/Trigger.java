@@ -15,6 +15,7 @@ import io.kestra.core.storages.kv.KVMetadata;
 import io.kestra.core.storages.kv.KVStore;
 import io.kestra.core.storages.kv.KVValueAndMetadata;
 import io.kestra.plugin.nebius.AbstractNebiusTask;
+import io.kestra.plugin.nebius.ConnectionDocs;
 import io.kestra.plugin.nebius.NebiusClient;
 import io.kestra.plugin.nebius.models.InstanceInfo;
 import io.kestra.plugin.nebius.models.InstanceState;
@@ -81,41 +82,53 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
 
     @NotNull
     @PluginProperty(group = "connection")
-    @Schema(title = "Service account ID", description = "ID of the Nebius service account the authorized key belongs to, e.g. `serviceaccount-e00...`.")
+    @Schema(title = ConnectionDocs.SERVICE_ACCOUNT_ID_TITLE, description = ConnectionDocs.SERVICE_ACCOUNT_ID)
     private Property<String> serviceAccountId;
 
     @NotNull
     @PluginProperty(group = "connection")
-    @Schema(title = "Public key ID", description = "ID of the service account's authorized key, e.g. `publickey-e00...`.")
+    @Schema(title = ConnectionDocs.PUBLIC_KEY_ID_TITLE, description = ConnectionDocs.PUBLIC_KEY_ID)
     private Property<String> publicKeyId;
 
     @NotNull
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     @PluginProperty(group = "connection", secret = true)
-    @Schema(
-        title = "Private key",
-        description = "PEM-encoded RSA private key of the authorized key. Store it as a secret and reference it with `{{ secret('NEBIUS_PRIVATE_KEY') }}`."
-    )
+    @Schema(title = ConnectionDocs.PRIVATE_KEY_TITLE, description = ConnectionDocs.PRIVATE_KEY)
     private Property<String> privateKey;
 
     @Builder.Default
     @PluginProperty(group = "connection")
-    @Schema(title = "API domain", description = "Domain of the Nebius API as `host[:port]`. Defaults to `api.nebius.cloud:443`.")
+    @Schema(title = ConnectionDocs.API_DOMAIN_TITLE, description = ConnectionDocs.API_DOMAIN)
     private Property<String> apiDomain = Property.ofValue(NebiusClient.DEFAULT_API_DOMAIN);
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Project ID", description = "ID of the Nebius project (parent) to watch, e.g. `project-e00...`.")
+    @Schema(
+        title = "Project ID",
+        description = """
+            ID of the Nebius project (parent) to watch, e.g. `project-e00...`.
+            """
+    )
     private Property<String> projectId;
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "State to watch", description = "The trigger fires when instances enter this state, e.g. `STOPPED`.")
+    @Schema(
+        title = "State to watch",
+        description = """
+            The trigger fires when instances enter this state, e.g. `STOPPED`.
+            """
+    )
     private Property<InstanceState> status;
 
     @PluginProperty(group = "advanced")
-    @Schema(title = "Instance IDs", description = "Optional list of instance IDs to watch. When empty, every instance in the project is watched.")
+    @Schema(
+        title = "Instance IDs",
+        description = """
+            Optional list of instance IDs to watch. When empty, every instance in the project is watched.
+            """
+    )
     private Property<java.util.List<String>> instanceIds;
 
     @Override
@@ -153,7 +166,6 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
         }
         runContext.logger().info("{} Nebius instance(s) entered {}", entered.size(), rStatus);
         var output = Output.builder()
-            .status(rStatus.name())
             .ids(entered.stream().map(InstanceInfo::getId).toList())
             .instances(entered)
             .build();
@@ -193,10 +205,12 @@ public class Trigger extends AbstractTrigger implements PollingTriggerInterface,
     @Builder
     @Getter
     public static class Output implements io.kestra.core.models.tasks.Output {
-        @Schema(title = "State the instances entered")
-        private final String status;
-
-        @Schema(title = "IDs of the instances that entered the state since the last poll")
+        @Schema(
+            title = "IDs of the instances that entered the state since the last poll",
+            description = """
+                Shortcut for the `id` of each entry in `instances`, for use in templates as `{{ trigger.ids }}`.
+                """
+        )
         private final java.util.List<String> ids;
 
         @Schema(title = "Instances that entered the state since the last poll")

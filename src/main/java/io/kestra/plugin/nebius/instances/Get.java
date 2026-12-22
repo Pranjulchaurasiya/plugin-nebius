@@ -24,7 +24,9 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @Schema(
     title = "Get a Nebius instance",
-    description = "Fetches a Nebius AI Cloud compute instance by ID, with its state and IP addresses."
+    description = """
+        Fetches a Nebius AI Cloud compute instance by ID, with its state and IP addresses.
+        """
 )
 @Plugin(
     examples = {
@@ -53,7 +55,12 @@ import lombok.experimental.SuperBuilder;
 public class Get extends AbstractNebiusTask implements RunnableTask<Get.Output> {
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Instance ID", description = "ID of the instance, e.g. `computeinstance-e00...`.")
+    @Schema(
+        title = "Instance ID",
+        description = """
+            ID of the instance, e.g. `computeinstance-e00...`.
+            """
+    )
     private Property<String> instanceId;
 
     @Override

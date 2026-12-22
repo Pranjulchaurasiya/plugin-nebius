@@ -21,7 +21,12 @@ public class VolumeInfo {
     @Schema(title = "Project ID (parent) of the volume")
     private final String projectId;
 
-    @Schema(title = "Kind of volume", description = "`DISK` or `FILESYSTEM`.")
+    @Schema(
+        title = "Kind of volume",
+        description = """
+            `DISK` or `FILESYSTEM`.
+            """
+    )
     private final VolumeKind kind;
 
     @Schema(title = "Storage type, e.g. `NETWORK_SSD`")

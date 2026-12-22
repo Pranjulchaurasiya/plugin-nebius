@@ -6,16 +6,17 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.RunnableTask;
 import io.kestra.core.runners.RunContext;
-import io.kestra.plugin.nebius.AbstractNebiusTask;
+import io.kestra.plugin.nebius.AbstractNebiusList;
 import io.kestra.plugin.nebius.models.InstanceInfo;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
+
+import java.net.URI;
 
 @SuperBuilder
 @ToString(callSuper = true)
@@ -24,7 +25,9 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @Schema(
     title = "List Nebius instances in a project",
-    description = "Lists all Nebius AI Cloud compute instances in a project, following pagination."
+    description = """
+        Lists all Nebius AI Cloud compute instances in a project, following pagination.
+        """
 )
 @Plugin(
     examples = {
@@ -50,29 +53,46 @@ import lombok.experimental.SuperBuilder;
         )
     }
 )
-public class List extends AbstractNebiusTask implements RunnableTask<List.Output> {
-    @NotNull
-    @PluginProperty(group = "main")
-    @Schema(title = "Project ID", description = "ID of the Nebius project (parent) to list, e.g. `project-e00...`.")
-    private Property<String> projectId;
-
+public class List extends AbstractNebiusList implements RunnableTask<List.Output> {
     @Override
     public Output run(RunContext runContext) throws Exception {
-        var rProjectId = renderRequired(runContext, this.projectId, "projectId");
+        var rProjectId = renderRequired(runContext, this.getProjectId(), "projectId");
         try (var client = createClient(runContext)) {
             var instances = client.listInstances(rProjectId);
             runContext.logger().info("Found {} Nebius instance(s) in project {}", instances.size(), rProjectId);
-            return Output.builder().instances(instances).size(instances.size()).build();
+            var fetched = fetch(runContext, instances);
+            return Output.builder().instances(fetched.items()).instance(fetched.first()).uri(fetched.uri()).size(fetched.size()).build();
         }
     }
 
     @Builder
     @Getter
     public static class Output implements io.kestra.core.models.tasks.Output {
-        @Schema(title = "Instances in the project")
+        @Schema(
+            title = "Instances in the project",
+            description = """
+                Set when `fetchType` is `FETCH`.
+                """
+        )
         private final java.util.List<InstanceInfo> instances;
 
-        @Schema(title = "Number of instances")
+        @Schema(
+            title = "First instance found, if any",
+            description = """
+                Set when `fetchType` is `FETCH_ONE`.
+                """
+        )
+        private final InstanceInfo instance;
+
+        @Schema(
+            title = "URI of the stored items",
+            description = """
+                Set when `fetchType` is `STORE`.
+                """
+        )
+        private final URI uri;
+
+        @Schema(title = "Number of instances found, whatever the `fetchType`")
         private final Integer size;
     }
 }
