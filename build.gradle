@@ -125,7 +125,6 @@ dependencies {
     testImplementation "org.junit.jupiter:junit-jupiter-engine"
     testImplementation "org.hamcrest:hamcrest"
     testImplementation "org.hamcrest:hamcrest-library"
-    testImplementation "io.grpc:grpc-inprocess"
 }
 
 /**********************************************************************************************************************\
@@ -198,10 +197,44 @@ jar {
     }
 }
 
+processResources {
+    // The jar ships the vendored Nebius protos, and MIT requires their notice to go with them
+    from('src/main/proto/nebius/LICENSE') {
+        into 'META-INF/licenses/nebius-api'
+    }
+}
+
 shadowJar {
     archiveClassifier.set(null)
+    // Shadow 9 drops duplicate entries by default, which would leave only one copy of each service file to merge
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
     mergeServiceFiles()
 }
+
+// The tests run on the unshaded classpath, so only the packaged jar can show a lost gRPC service entry.
+// Loads it in an isolated classloader, as Kestra does for each plugin, and asks gRPC for its default providers.
+tasks.register("verifyShadedGrpcProviders") {
+    dependsOn shadowJar
+    doLast {
+        def jarFile = shadowJar.archiveFile.get().asFile
+        def loader = new URLClassLoader([jarFile.toURI().toURL()] as URL[], ClassLoader.getPlatformClassLoader())
+        try {
+            def resolvers = loader.loadClass("io.grpc.NameResolverRegistry")
+            def scheme = resolvers.getMethod("getDefaultScheme").invoke(resolvers.getMethod("getDefaultRegistry").invoke(null))
+            if (scheme != "dns") {
+                throw new GradleException("Default gRPC name resolver in ${jarFile.name} is '${scheme}' instead of 'dns': META-INF/services/io.grpc.NameResolverProvider was not merged")
+            }
+            def balancers = loader.loadClass("io.grpc.LoadBalancerRegistry")
+            def pickFirst = balancers.getMethod("getProvider", String).invoke(balancers.getMethod("getDefaultRegistry").invoke(null), "pick_first")
+            if (pickFirst == null) {
+                throw new GradleException("gRPC load balancer 'pick_first' is missing from ${jarFile.name}: META-INF/services/io.grpc.LoadBalancerProvider was not merged")
+            }
+        } finally {
+            loader.close()
+        }
+    }
+}
+check.dependsOn verifyShadedGrpcProviders
 
 /**********************************************************************************************************************\
  * Version
