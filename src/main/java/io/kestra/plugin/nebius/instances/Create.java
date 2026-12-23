@@ -167,7 +167,7 @@ public class Create extends AbstractNebiusOperationTask implements RunnableTask<
     @Schema(
         title = "Boot disk size in GiB",
         description = """
-            Size of the new boot disk. Defaults to 100.
+            Size of the new boot disk, at least 1. Defaults to 100.
             """
     )
     private Property<Long> bootDiskSizeGibibytes = Property.ofValue(100L);

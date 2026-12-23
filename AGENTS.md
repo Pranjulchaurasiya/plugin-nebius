@@ -59,6 +59,7 @@ Tests run offline against `FakeNebiusServer`, a local gRPC server implementing t
 ## References
 
 - https://kestra.io/docs/plugin-developer-guide
+- https://kestra.io/docs/plugin-developer-guide/contribution-guidelines
 - https://github.com/nebius/api
 
 ## Agents
