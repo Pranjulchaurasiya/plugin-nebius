@@ -33,8 +33,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -342,8 +340,8 @@ class NebiusTasksTest {
 
         assertThat(output.getSize(), is(3));
         assertThat(output.getInstances(), nullValue());
-        try (var reader = new BufferedReader(new InputStreamReader(runContext.storage().getFile(output.getUri())))) {
-            var ids = FileSerde.readAll(reader, new TypeReference<Map<String, Object>>() {
+        try (var file = runContext.storage().getFile(output.getUri())) {
+            var ids = FileSerde.readAll(file, new TypeReference<Map<String, Object>>() {
             }).map(row -> row.get("id")).collectList().block();
             assertThat(ids, contains("computeinstance-a", "computeinstance-b", "computeinstance-c"));
         }
