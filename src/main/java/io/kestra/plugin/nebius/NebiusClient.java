@@ -23,7 +23,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -59,17 +58,6 @@ public class NebiusClient implements Closeable {
     public InstanceInfo getInstance(String id) {
         return InstanceInfo.of(call("get instance " + id, () -> stub(InstanceServiceGrpc.newBlockingStub(computeChannel))
             .get(GetInstanceRequest.newBuilder().setId(id).build())));
-    }
-
-    public Optional<InstanceInfo> findInstance(String id) {
-        try {
-            return Optional.of(getInstance(id));
-        } catch (NebiusApiException e) {
-            if (e.isNotFound()) {
-                return Optional.empty();
-            }
-            throw e;
-        }
     }
 
     public List<InstanceInfo> listInstances(String projectId) {

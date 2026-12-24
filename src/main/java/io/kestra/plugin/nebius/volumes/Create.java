@@ -120,7 +120,12 @@ public class Create extends AbstractNebiusOperationTask implements RunnableTask<
 
     @NotNull
     @PluginProperty(group = "main")
-    @Schema(title = "Size in GiB", description = "At least 1.")
+    @Schema(
+        title = "Size in GiB",
+        description = """
+            At least 1.
+            """
+    )
     private Property<Long> sizeGibibytes;
 
     @Builder.Default

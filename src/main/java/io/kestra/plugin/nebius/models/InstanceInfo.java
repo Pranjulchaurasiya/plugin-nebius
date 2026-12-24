@@ -1,7 +1,6 @@
 package io.kestra.plugin.nebius.models;
 
 import ai.nebius.pub.compute.v1.Instance;
-import ai.nebius.pub.compute.v1.NetworkInterfaceStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
@@ -52,7 +51,7 @@ public class InstanceInfo {
         var metadata = instance.getMetadata();
         var spec = instance.getSpec();
         var status = instance.getStatus();
-        NetworkInterfaceStatus nic = status.getNetworkInterfacesCount() > 0 ? status.getNetworkInterfaces(0) : null;
+        var nic = status.getNetworkInterfacesCount() > 0 ? status.getNetworkInterfaces(0) : null;
         return InstanceInfo.builder()
             .id(metadata.getId())
             .name(metadata.getName())

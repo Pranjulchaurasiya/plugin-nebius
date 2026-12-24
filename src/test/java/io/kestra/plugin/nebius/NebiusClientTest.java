@@ -80,7 +80,6 @@ class NebiusClientTest {
         var notFound = assertThrows(NebiusApiException.class, () -> client.getInstance("computeinstance-missing"));
         assertTrue(notFound.isNotFound());
         assertThat(notFound.getMessage(), containsString("Check the resource or project ID"));
-        assertTrue(client.findInstance("computeinstance-missing").isEmpty());
 
         server.instances.put("computeinstance-1", FakeNebiusServer.instance("computeinstance-1", "vm", InstanceStatus.InstanceState.RUNNING));
         server.failNextOperation = Status.Code.FAILED_PRECONDITION;
